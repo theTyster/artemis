@@ -1,0 +1,36 @@
+{
+  "_comment": "Copy this to artemis.json and fill in paths for your project. All relative paths resolve from this file's directory.",
+
+  "ticket": "./thoughts/ticket.md",
+  "impactedFiles": "./thoughts/impacted-files.md",
+  "factsKb": "./thoughts/ticket-impact_facts.pl",
+  "prologKb": "./thoughts/existing-world.pl",
+  "benchmarkFacts": "./thoughts/benchmark-facts.pl",
+  "testRubric": "./thoughts/test-quality-rubric.md",
+
+  "controlWorktree": "/abs/path/to/control-worktree",
+  "treatmentWorktree": "/abs/path/to/treatment-worktree",
+
+  "buildCommand": "dotnet build",
+  "testCommand": "dotnet test ApiTest/",
+  "testDir": "ApiTest",
+
+  "baseCommit": "abc1234",
+
+  "model": "claude-sonnet-4-6",
+  "effort": "medium",
+
+  "resultsDir": "./results",
+  "diffBaselineLines": 300,
+  "scopePenaltyWeight": 0.25,
+
+  "_wave_comment": "Wave 2+ only — omit for wave 1 / single-wave benchmarks",
+  "treatmentResetCommit": "",
+  "controlResetCommit": "",
+  "priorWaveTreatmentTargetWorld": "",
+
+  "_mode_comment": "Set any of these to true to skip that part of the run",
+  "noMeasure": false,
+  "noControlGroup": false,
+  "noTreatmentGroup": false
+}

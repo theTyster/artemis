@@ -1,0 +1,16 @@
+node_modules/
+baml_client/
+dist/
+*.js.map
+
+# Compiled binaries
+artemis
+artemis-grader
+artemis-judge
+
+# Benchmark results
+results/
+
+# Override global gitignore — harness Prolog facts are part of the source
+!thoughts/
+!thoughts/**

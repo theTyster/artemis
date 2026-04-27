@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>artemis viewer</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --panel-2: #1c2128;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --muted: #8b949e;
+    --blue: #58a6ff;
+    --green: #7ee787;
+    --orange: #ffa657;
+    --purple: #d2a8ff;
+    --red: #f85149;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 13px;
+  }
+  code, pre, .mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
+
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 10px 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 13px; font-weight: 600; color: var(--blue); letter-spacing: .3px; }
+  .ticket-btn {
+    background: #21262d; color: var(--text);
+    border: 1px solid var(--border); padding: 4px 10px; border-radius: 4px;
+    cursor: pointer; font-family: inherit; font-size: 12px;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .ticket-btn.active { background: #1f6feb; border-color: #1f6feb; color: white; }
+  .ticket-btn:hover:not(.active) { background: #30363d; }
+  .ticket-btn .tb-dots { display: inline-flex; gap: 3px; align-items: center; }
+  .ticket-btn .tb-dot {
+    font-size: 9px; font-family: "SF Mono", Menlo, Consolas, monospace;
+    line-height: 1; padding: 2px 4px; border-radius: 3px;
+    background: #0d1117; border: 1px solid var(--border); color: var(--muted);
+    font-weight: 600; letter-spacing: .2px;
+  }
+  .ticket-btn.active .tb-dot { background: rgba(0,0,0,0.25); border-color: rgba(255,255,255,0.3); }
+  .ticket-btn .tb-dot.done    { border-color: #2ea043; color: var(--green); }
+  .ticket-btn .tb-dot.running { border-color: #1f6feb; color: var(--blue); }
+  .ticket-btn .tb-dot.abstain { border-color: #5c1c1f; color: var(--red); background: #2d1416; }
+  .ticket-btn .tb-dot.good    { border-color: #2ea043; color: var(--green); }
+  .ticket-btn .tb-dot.mid     { border-color: #bf8700; color: var(--orange); }
+  .ticket-btn .tb-dot.bad     { border-color: #5c1c1f; color: var(--red); }
+  .ticket-btn .tb-dot.none    { opacity: 0.35; }
+  .right { margin-left: auto; display: flex; gap: 10px; align-items: center; font-size: 11px; color: var(--muted); }
+  .refresh-btn {
+    background: transparent; color: var(--muted); border: 1px solid var(--border);
+    padding: 3px 10px; border-radius: 4px; cursor: pointer; font-size: 11px;
+  }
+  .refresh-btn:hover { color: var(--text); }
+
+  main {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px;
+    align-items: start;
+  }
+  .pipeline {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+    display: flex; flex-direction: column;
+  }
+  .pipeline-header {
+    padding: 9px 14px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+    background: var(--panel); border-radius: 6px 6px 0 0;
+  }
+  .pipeline-header .label { font-weight: 600; font-size: 13px; }
+  .pipeline.treatment .label { color: var(--green); }
+  .pipeline.control   .label { color: var(--orange); }
+  .pipeline-body { padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .empty {
+    padding: 10px 14px; color: #6e7681; font-size: 11px; font-style: italic;
+  }
+
+  .step {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 4px;
+    overflow: hidden;
+  }
+  .step-header {
+    padding: 7px 12px; display: flex; align-items: center; gap: 10px;
+    cursor: pointer; user-select: none;
+  }
+  .step-header:hover { background: var(--panel-2); }
+  .step-num {
+    background: #21262d; border-radius: 3px; padding: 1px 6px;
+    font-size: 11px; color: var(--muted); font-family: "SF Mono", monospace;
+  }
+  .step-name { font-weight: 500; }
+  .step-stats { margin-left: auto; font-size: 11px; color: var(--muted); font-family: "SF Mono", monospace; display: flex; gap: 10px; align-items: center; }
+  .step-stats .stat { white-space: nowrap; }
+  .step-stats .stat .k { color: #6e7681; margin-right: 3px; }
+  .step-stats .stat.ok    .v { color: var(--green); }
+  .step-stats .stat.fail  .v { color: var(--red); font-weight: 600; }
+  .step-stats .stat.dur   .v { color: var(--text); }
+  .step-stats .stat.diff  .v { color: var(--purple); }
+  .step-stats .stat.size  { color: #6e7681; }
+
+  .badge {
+    font-size: 10px; padding: 2px 7px; border-radius: 10px;
+    font-weight: 600; text-transform: uppercase; letter-spacing: .4px;
+  }
+  .badge.running { background: #1f6feb; color: white; }
+  .badge.done    { background: #2ea043; color: white; }
+  .badge.abstain { background: #da3633; color: white; }
+  .badge.pending { background: #30363d; color: var(--muted); }
+
+  .step-body {
+    border-top: 1px solid var(--border); padding: 8px 10px; display: none;
+    max-height: 600px; overflow-y: auto; position: relative;
+  }
+  .step.open .step-body { display: block; }
+
+  .event {
+    margin-bottom: 6px; padding: 6px 9px; border-radius: 3px;
+    border-left: 3px solid var(--border); background: var(--bg);
+  }
+  .event-type {
+    display: inline-block; font-size: 10px; color: var(--muted);
+    text-transform: uppercase; font-weight: 600; letter-spacing: .4px;
+  }
+  .event.assistant   { border-left-color: var(--blue); }
+  .event.tool-result { border-left-color: var(--muted); }
+  .event.tool-result.error { border-left-color: var(--red); }
+  .event.result      { border-left-color: var(--green); background: #0a2d1a; }
+  .event.system      { border-left-color: var(--orange); }
+  .event.prompt      { border-left-color: var(--purple); background: #1a1426; }
+  .event.prompt .event-type { color: var(--purple); }
+  .event.subagent-prompt { border-left-color: var(--purple); border-left-style: dashed; }
+  .event.subagent-prompt .event-type { color: var(--purple); opacity: 0.8; }
+  .event pre {
+    margin: 3px 0 0; white-space: pre-wrap; word-break: break-word;
+    color: var(--text); max-height: 400px; overflow-y: auto;
+  }
+  .event .tool-name { color: var(--purple); font-weight: 600; }
+  .event details { margin-top: 3px; }
+  .event details summary {
+    cursor: pointer; color: var(--muted); font-size: 11px;
+    font-family: "SF Mono", monospace; list-style: none;
+  }
+  .event details summary::before { content: "▸ "; }
+  .event details[open] summary::before { content: "▾ "; }
+
+  .abstain-banner {
+    margin: 0; padding: 10px 12px; border-radius: 4px;
+    background: #2d1416; border: 1px solid #5c1c1f; border-left: 3px solid var(--red);
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .abstain-banner .ab-head {
+    display: flex; align-items: baseline; gap: 10px;
+    font-size: 11px; text-transform: uppercase; letter-spacing: .4px;
+    color: var(--red); font-weight: 600;
+  }
+  .abstain-banner .ab-step { color: var(--muted); font-weight: 500; letter-spacing: 0; text-transform: none; }
+  .abstain-banner .ab-reason { font-size: 13px; color: var(--text); font-weight: 500; }
+  .abstain-banner .ab-detail {
+    margin: 2px 0 0; font-family: "SF Mono", Menlo, Consolas, monospace;
+    font-size: 11px; color: var(--muted); white-space: pre-wrap; word-break: break-word;
+  }
+
+  /* Pass card — one per pass-N-snapshot.json. Surfaces grading + judge inline
+     so the reader doesn't have to drill into JSON. Snapshot is loaded once
+     and re-rendered only when the snapshot path changes. */
+  .pass {
+    border: 1px solid var(--border); border-radius: 4px;
+    background: var(--panel);
+  }
+  .pass-header {
+    padding: 7px 12px; display: flex; align-items: center; gap: 10px;
+    cursor: pointer; user-select: none;
+  }
+  .pass-header:hover { background: var(--panel-2); }
+  .pass-num {
+    background: #21262d; border-radius: 3px; padding: 1px 7px;
+    font-size: 11px; color: var(--text); font-family: "SF Mono", monospace;
+    font-weight: 600;
+  }
+  .pass-after { color: var(--muted); font-size: 12px; }
+  .pass-pills { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .pass-pill {
+    font-family: "SF Mono", monospace; font-size: 10px;
+    padding: 1px 7px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg);
+    color: var(--muted); white-space: nowrap;
+  }
+  .pass-pill.good { border-color: #2ea043; color: var(--green); }
+  .pass-pill.mid  { border-color: #bf8700; color: var(--orange); }
+  .pass-pill.bad  { border-color: #5c1c1f; color: var(--red); }
+  .pass-body {
+    border-top: 1px solid var(--border); padding: 10px 12px; display: none;
+    flex-direction: column; gap: 10px;
+  }
+  .pass.open .pass-body { display: flex; }
+
+  .sb-row { display: flex; align-items: center; gap: 10px; font-size: 11px; }
+  .sb-label {
+    color: var(--muted); text-transform: uppercase; letter-spacing: .4px;
+    font-weight: 600; min-width: 54px;
+  }
+  .sb-rate {
+    font-family: "SF Mono", monospace; font-size: 12px; color: var(--text);
+    font-weight: 600; min-width: 80px;
+  }
+  .sb-rate.good { color: var(--green); }
+  .sb-rate.mid  { color: var(--orange); }
+  .sb-rate.bad  { color: var(--red); }
+  .sb-bar {
+    flex: 1; height: 6px; background: #21262d; border-radius: 3px;
+    overflow: hidden; position: relative; min-width: 80px;
+  }
+  .sb-fill { height: 100%; background: var(--green); transition: width .3s; }
+  .sb-fill.mid { background: var(--orange); }
+  .sb-fill.bad { background: var(--red); }
+  details.sb-exp { margin-top: 2px; }
+  details.sb-exp summary {
+    cursor: pointer; color: var(--muted); font-size: 11px;
+    list-style: none; user-select: none;
+  }
+  details.sb-exp summary::before { content: '▸ '; }
+  details.sb-exp[open] summary::before { content: '▾ '; }
+  .sb-exp-list {
+    margin: 6px 0 0; padding: 0; list-style: none;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .sb-exp-list li {
+    display: flex; gap: 8px; align-items: flex-start;
+    font-size: 11px; line-height: 1.4;
+  }
+  .sb-mark { font-family: "SF Mono", monospace; font-weight: 700; flex-shrink: 0; width: 14px; }
+  .sb-mark.pass { color: var(--green); }
+  .sb-mark.fail { color: var(--red); }
+  .sb-text { color: var(--text); }
+  .sb-dims {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 6px 14px; margin-top: 2px;
+  }
+  .sb-dim {
+    display: flex; align-items: center; gap: 6px;
+    font-family: "SF Mono", monospace; font-size: 11px;
+  }
+  .sb-dim-k { color: var(--muted); flex: 1; }
+  .sb-dim-v { color: var(--text); font-weight: 600; }
+  .sb-summary {
+    font-size: 11px; color: var(--muted); line-height: 1.4;
+    border-top: 1px solid var(--border); padding-top: 6px; margin-top: 2px;
+  }
+  .pass-streams {
+    border-top: 1px solid var(--border); padding-top: 6px;
+    display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px;
+  }
+  .pass-streams a { color: var(--blue); text-decoration: none; }
+  .pass-streams a:hover { text-decoration: underline; }
+
+  .history {
+    border: 1px solid var(--border); border-radius: 4px;
+    background: var(--panel-2);
+  }
+  .history > summary {
+    padding: 7px 12px; cursor: pointer; user-select: none;
+    font-size: 11px; color: var(--muted); text-transform: uppercase;
+    letter-spacing: .4px; font-weight: 600; list-style: none;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .history > summary::before { content: '▸ '; color: var(--muted); }
+  .history[open] > summary::before { content: '▾ '; }
+  .history > summary .h-count {
+    background: #21262d; color: var(--text); font-weight: 600;
+    padding: 1px 7px; border-radius: 10px; letter-spacing: 0;
+    text-transform: none; font-size: 10px;
+  }
+  .history-list { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+  .history-row {
+    display: grid;
+    grid-template-columns: 180px 60px 60px auto auto 1fr auto;
+    gap: 10px; align-items: center;
+    padding: 6px 12px; font-size: 11px;
+    border-bottom: 1px solid var(--border);
+  }
+  .history-row:last-child { border-bottom: none; }
+  .history-row .h-ts { color: var(--muted); font-family: "SF Mono", monospace; font-size: 10px; }
+  .history-row .h-pass {
+    font-family: "SF Mono", monospace; color: var(--text);
+    background: #21262d; border-radius: 3px; padding: 1px 6px; text-align: center;
+  }
+  .history-row .h-pill {
+    font-family: "SF Mono", monospace; font-size: 10px;
+    padding: 1px 7px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg);
+    white-space: nowrap;
+  }
+  .history-row .h-pill.good { border-color: #2ea043; color: var(--green); }
+  .history-row .h-pill.mid  { border-color: #bf8700; color: var(--orange); }
+  .history-row .h-pill.bad  { border-color: #5c1c1f; color: var(--red); }
+  .history-row .h-pill.abstain { border-color: #5c1c1f; color: var(--red); background: #2d1416; }
+  .history-row .h-pill.loading { color: #6e7681; }
+  .history-row .h-links { display: flex; gap: 10px; justify-self: end; }
+  .history-row .h-links a { color: var(--blue); text-decoration: none; font-size: 11px; }
+  .history-row .h-links a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>artemis viewer</h1>
+  <div id="ticket-buttons"></div>
+  <div class="right">
+    <span id="status"></span>
+    <a id="review-link" style="display:none; color: var(--blue); text-decoration: none;" target="_blank">review.md</a>
+    <button class="refresh-btn" onclick="pollTree(true)">refresh</button>
+  </div>
+</header>
+
+<main id="app">
+  <section class="pipeline treatment">
+    <div class="pipeline-header">
+      <span class="label">treatment</span>
+      <span class="badge pending" id="treatment-badge">idle</span>
+    </div>
+    <div class="pipeline-body" id="treatment-body"><div class="empty">select a ticket</div></div>
+  </section>
+  <section class="pipeline control">
+    <div class="pipeline-header">
+      <span class="label">control</span>
+      <span class="badge pending" id="control-badge">idle</span>
+    </div>
+    <div class="pipeline-body" id="control-body"><div class="empty">select a ticket</div></div>
+  </section>
+</main>
+
+<script>
+const state = {
+  tree: { tickets: {} },
+  ticket: null,
+  streams: {},   // key → EventSource
+  totals: {},    // key → token totals (for in-flight step stats)
+  snapshotCache: {},  // path → parsed snapshot JSON
+};
+
+function $(sel) { return document.querySelector(sel); }
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null) continue;
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  for (const c of kids) {
+    if (c == null) continue;
+    e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+function setStatus(s) { $('#status').textContent = s; }
+function truncate(s, n) { s = String(s || ''); return s.length > n ? s.slice(0, n) + '…' : s; }
+function fmtSize(b) {
+  if (b < 1024) return b + 'b';
+  if (b < 1024 * 1024) return (b / 1024).toFixed(1) + 'kb';
+  return (b / 1048576).toFixed(1) + 'mb';
+}
+function fmtUsd(x) { return '$' + (x || 0).toFixed(4); }
+function fmtDuration(ms) {
+  if (ms == null) return '';
+  if (ms < 1000) return ms + 'ms';
+  const s = ms / 1000;
+  if (s < 60) return s.toFixed(1) + 's';
+  const m = Math.floor(s / 60), rs = Math.round(s - m * 60);
+  return `${m}m${rs.toString().padStart(2, '0')}s`;
+}
+function fmtDiffStat(s) {
+  if (!s) return '';
+  const files = (s.match(/(\d+)\s+files?\s+changed/) || [])[1];
+  const ins   = (s.match(/(\d+)\s+insertion/)        || [])[1];
+  const del   = (s.match(/(\d+)\s+deletion/)         || [])[1];
+  const parts = [];
+  if (files) parts.push(files + 'f');
+  if (ins)   parts.push('+' + ins);
+  if (del)   parts.push('-' + del);
+  return parts.join(' ');
+}
+function rateClass(pct) {
+  if (pct >= 80) return 'good';
+  if (pct >= 50) return 'mid';
+  return 'bad';
+}
+
+function renderStepStats(container, step) {
+  container.innerHTML = '';
+  const meta = step.meta;
+  if (meta) {
+    if (meta.duration_ms != null) {
+      container.appendChild(el('span', { class: 'stat dur' },
+        el('span', { class: 'k' }, 'dur'),
+        el('span', { class: 'v' }, fmtDuration(meta.duration_ms))));
+    }
+    const ec = meta.exit_code;
+    if (ec != null) {
+      container.appendChild(el('span', { class: 'stat ' + (ec === 0 ? 'ok' : 'fail') },
+        el('span', { class: 'k' }, 'exit'),
+        el('span', { class: 'v' }, String(ec))));
+    }
+    const ds = fmtDiffStat(meta.diff_stat);
+    if (ds) {
+      container.appendChild(el('span', { class: 'stat diff' },
+        el('span', { class: 'k' }, 'diff'),
+        el('span', { class: 'v' }, ds)));
+    }
+  }
+  if (!container.children.length) {
+    container.appendChild(el('span', { class: 'stat size' }, fmtSize(step.size)));
+  }
+}
+
+async function pollTree(force) {
+  try {
+    const r = await fetch('/api/tree');
+    state.tree = await r.json();
+    setStatus('tree ' + new Date().toLocaleTimeString());
+    renderTicketButtons();
+    if (state.ticket && !state.tree.tickets[state.ticket]) {
+      // ticket disappeared (e.g. archive); clear panes
+      state.ticket = null;
+    }
+    if (!state.ticket) {
+      // auto-select first ticket on first load
+      const first = Object.keys(state.tree.tickets)[0];
+      if (first) selectTicket(first);
+    } else {
+      syncTicketView(state.ticket, force);
+    }
+  } catch (e) {
+    setStatus('tree err: ' + e.message);
+  }
+}
+
+// Decide tab dot color/label from a pipeline tree entry. We surface the latest
+// pass's grading pass-rate when present, otherwise running/abstain/idle.
+function pipelineTabState(pipe) {
+  if (!pipe) return { cls: 'none', label: '·', title: 'no runs' };
+  if (pipe.abstained) return { cls: 'abstain', label: 'A', title: 'abstained' };
+  const passes = pipe.passes || [];
+  if (passes.length) {
+    const latest = passes[passes.length - 1];
+    const snap = state.snapshotCache[latest.snapshot];
+    if (!snap) return { cls: 'done', label: '…', title: 'pass ' + latest.num + ' (loading)' };
+    const g = snap.grading_result || {};
+    const total = g.total || 0;
+    const passed = g.passed || 0;
+    const pct = total ? Math.round((g.passRate != null ? g.passRate : passed / total) * 100) : 0;
+    return { cls: rateClass(pct), label: pct + '%', title: `pass ${latest.num}: ${passed}/${total} (${pct}%)` };
+  }
+  if ((pipe.steps || []).length) {
+    const steps = pipe.steps;
+    return { cls: 'running', label: String(steps.length), title: `running · ${steps.length} steps` };
+  }
+  return { cls: 'none', label: '·', title: 'no runs' };
+}
+
+function renderTicketButtons() {
+  const box = $('#ticket-buttons');
+  box.innerHTML = '';
+  const toFetch = [];
+  for (const t of Object.keys(state.tree.tickets)) {
+    const tdata = state.tree.tickets[t];
+    const tState = pipelineTabState(tdata?.pipelines?.treatment);
+    const cState = pipelineTabState(tdata?.pipelines?.control);
+    const title = `${t} · treatment: ${tState.title} · control: ${cState.title}`;
+    const btn = el('button', {
+      class: 'ticket-btn' + (state.ticket === t ? ' active' : ''),
+      onclick: () => selectTicket(t),
+      title,
+    },
+      el('span', {}, t),
+      el('span', { class: 'tb-dots' },
+        el('span', { class: 'tb-dot ' + tState.cls, title: 't: ' + tState.title }, tState.label),
+        el('span', { class: 'tb-dot ' + cState.cls, title: 'c: ' + cState.title }, cState.label),
+      ),
+    );
+    box.appendChild(btn);
+    // Queue any uncached pass-snapshot paths (latest of each pipeline).
+    for (const m of ['treatment', 'control']) {
+      const passes = tdata?.pipelines?.[m]?.passes || [];
+      const last = passes[passes.length - 1];
+      if (last && !(last.snapshot in state.snapshotCache)) toFetch.push(last.snapshot);
+    }
+  }
+  for (const sp of toFetch) {
+    state.snapshotCache[sp] = null;  // mark in-flight
+    fetch('/api/file?path=' + encodeURIComponent(sp))
+      .then(r => r.json())
+      .then(j => { state.snapshotCache[sp] = j; renderTicketButtons(); })
+      .catch(() => { state.snapshotCache[sp] = {}; });
+  }
+}
+
+function selectTicket(t) {
+  if (state.ticket === t) { syncTicketView(t, true); return; }
+  for (const es of Object.values(state.streams)) es.close?.();
+  state.streams = {};
+  state.totals = {};
+  state.ticket = t;
+  for (const m of ['treatment', 'control']) {
+    $(`#${m}-body`).innerHTML = '<div class="empty">no runs yet</div>';
+    setBadge(m, 'pending', 'idle');
+  }
+  renderTicketButtons();
+  const review = state.tree.tickets[t]?.review;
+  const link = $('#review-link');
+  if (review) {
+    link.href = '/api/file?path=' + encodeURIComponent(review);
+    link.style.display = '';
+  } else {
+    link.style.display = 'none';
+  }
+  syncTicketView(t, true);
+}
+
+function setBadge(method, kind, text) {
+  const b = $(`#${method}-badge`);
+  b.className = 'badge ' + kind;
+  b.textContent = text || kind;
+}
+
+function pipelineKind(pipe) {
+  if (!pipe) return 'pending';
+  if (pipe.abstained) return 'abstain';
+  const steps = pipe.steps || [];
+  if (!steps.length) return 'pending';
+  const allDone = steps.every(s => s.done);
+  return allDone ? 'done' : 'running';
+}
+
+function syncTicketView(t, force) {
+  const tdata = state.tree.tickets[t];
+  for (const pipeline of ['treatment', 'control']) {
+    const info = tdata?.pipelines?.[pipeline];
+    const body = $(`#${pipeline}-body`);
+    if (!info || (!info.steps?.length && !info.passes?.length && !info.abstained)) {
+      if (force) body.innerHTML = '<div class="empty">no runs yet</div>';
+      setBadge(pipeline, 'pending', 'idle');
+      continue;
+    }
+    const kind = pipelineKind(info);
+    setBadge(pipeline, kind, kind === 'pending' ? 'idle' : undefined);
+
+    const emptyEl = body.querySelector('.empty');
+    if (emptyEl) emptyEl.remove();
+
+    renderAbstainBanner(body, info.abstained);
+    renderPasses(body, pipeline, info.passes || []);
+    renderHistory(body, pipeline, (tdata.history || []).filter(h => h.pipeline === pipeline));
+
+    // Steps
+    const existing = new Map([...body.querySelectorAll('.step')].map(e => [e.id, e]));
+    const stepIds = new Set();
+    for (const step of info.steps || []) {
+      const id = `step-${pipeline}-${step.num}`;
+      stepIds.add(id);
+      const existingEl = existing.get(id);
+      if (existingEl) {
+        const badge = existingEl.querySelector('.step-header > .badge');
+        const k = step.done ? 'done' : 'running';
+        if (badge.className !== 'badge ' + k) {
+          badge.className = 'badge ' + k;
+          badge.textContent = k;
+        }
+        const statsEl = existingEl.querySelector('.step-stats');
+        // While an SSE stream is open, openStream owns the stats element with
+        // live token tallies. Otherwise repaint from the latest snapshot meta.
+        if (!state.streams[streamKey(pipeline, step)]) {
+          renderStepStats(statsEl, step);
+        }
+      } else {
+        renderStep(body, pipeline, step);
+      }
+    }
+    // Drop steps that vanished (e.g. after archive).
+    for (const [id, eEl] of existing) {
+      if (!stepIds.has(id)) eEl.remove();
+    }
+  }
+}
+
+function renderStep(parent, pipeline, step) {
+  const id = `step-${pipeline}-${step.num}`;
+  const k = step.done ? 'done' : 'running';
+  const stepEl = el('div', { class: 'step', id });
+  const statsEl = el('span', { class: 'step-stats' });
+  const header = el('div', { class: 'step-header', onclick: () => toggleStep(stepEl, pipeline, step) },
+    el('span', { class: 'step-num' }, String(step.num).padStart(2, '0')),
+    el('span', { class: 'step-name' }, step.name),
+    el('span', { class: 'badge ' + k }, k),
+    statsEl,
+  );
+  renderStepStats(statsEl, step);
+  const body = el('div', { class: 'step-body' },
+    el('div', { class: 'empty' }, 'click to stream events')
+  );
+  stepEl.append(header, body);
+  parent.appendChild(stepEl);
+}
+
+function renderAbstainBanner(body, abstainPath) {
+  const existing = body.querySelector('.abstain-banner');
+  if (!abstainPath) { if (existing) existing.remove(); return; }
+  if (existing && existing.dataset.src === abstainPath) return;
+  if (existing) existing.remove();
+  const banner = el('div', { class: 'abstain-banner' });
+  banner.dataset.src = abstainPath;
+  const head = el('div', { class: 'ab-head' },
+    el('span', {}, 'abstained'),
+    el('span', { class: 'ab-step' }, '(loading…)'),
+  );
+  const reason = el('div', { class: 'ab-reason' }, '');
+  const detail = el('pre', { class: 'ab-detail' }, '');
+  banner.append(head, reason, detail);
+  body.insertBefore(banner, body.firstChild);
+  fetch('/api/file?path=' + encodeURIComponent(abstainPath))
+    .then(r => r.json())
+    .then(obj => {
+      // artemis abstention shape: failed_at_step, exit_code, build_error / test_error,
+      // self_healed, healed_at_step.
+      const stepLine = obj.failed_at_step ? `at ${obj.failed_at_step}` : '';
+      head.children[1].textContent = stepLine;
+      const reasonText = obj.build_error ? 'build failure'
+                       : obj.test_error  ? 'test failure'
+                       : 'pipeline halted';
+      const healed = obj.self_healed
+        ? ` · self-healed at ${obj.healed_at_step || '?'}`
+        : '';
+      reason.textContent = reasonText + healed + (obj.exit_code != null ? ` (exit ${obj.exit_code})` : '');
+      const detailText = obj.build_error || obj.test_error || '';
+      if (detailText) { detail.textContent = detailText; } else { detail.remove(); }
+    })
+    .catch(e => { reason.textContent = '(failed to load: ' + e.message + ')'; });
+}
+
+// Render one card per pass-N-snapshot.json. Each card shows grading + judge
+// inline plus stream links. Loads each snapshot once via state.snapshotCache.
+function renderPasses(body, pipeline, passes) {
+  // Find or create the passes container, anchored after any abstain banner.
+  let container = body.querySelector('.passes');
+  if (!passes.length) { if (container) container.remove(); return; }
+  if (!container) {
+    container = el('div', { class: 'passes' });
+    Object.assign(container.style, { display: 'flex', flexDirection: 'column', gap: '6px' });
+    const anchor = body.querySelector('.abstain-banner');
+    if (anchor && anchor.nextSibling) body.insertBefore(container, anchor.nextSibling);
+    else if (anchor) body.appendChild(container);
+    else body.insertBefore(container, body.firstChild);
+  }
+
+  const existing = new Map([...container.querySelectorAll('.pass')].map(e => [e.dataset.num, e]));
+  const seen = new Set();
+  for (const p of passes) {
+    const key = String(p.num);
+    seen.add(key);
+    let card = existing.get(key);
+    if (!card) {
+      card = buildPassCard(pipeline, p);
+      container.appendChild(card);
+    } else {
+      // Re-render pills/body if snapshot just arrived.
+      const snap = state.snapshotCache[p.snapshot];
+      if (snap && card.dataset.snapLoaded !== '1') {
+        card.dataset.snapLoaded = '1';
+        fillPassCard(card, p, snap);
+      }
+    }
+  }
+  // Remove stale pass cards.
+  for (const [k, eEl] of existing) {
+    if (!seen.has(k)) eEl.remove();
+  }
+}
+
+function buildPassCard(pipeline, p) {
+  const card = el('div', { class: 'pass' });
+  card.dataset.num = String(p.num);
+  const pills = el('span', { class: 'pass-pills' },
+    el('span', { class: 'pass-pill loading' }, 'grading …'),
+    el('span', { class: 'pass-pill loading' }, 'judge …'),
+  );
+  const header = el('div', { class: 'pass-header', onclick: () => card.classList.toggle('open') },
+    el('span', { class: 'pass-num' }, 'pass ' + p.num),
+    el('span', { class: 'pass-after' }, ''),
+    pills,
+  );
+  const cardBody = el('div', { class: 'pass-body' });
+  card.append(header, cardBody);
+
+  // Snapshot may already be cached from the tab-button precaching pass.
+  const cached = state.snapshotCache[p.snapshot];
+  if (cached) {
+    card.dataset.snapLoaded = '1';
+    fillPassCard(card, p, cached);
+  } else if (p.snapshot) {
+    fetch('/api/file?path=' + encodeURIComponent(p.snapshot))
+      .then(r => r.json())
+      .then(j => {
+        state.snapshotCache[p.snapshot] = j;
+        card.dataset.snapLoaded = '1';
+        fillPassCard(card, p, j);
+      })
+      .catch(e => { pills.innerHTML = ''; pills.appendChild(el('span', { class: 'pass-pill bad' }, 'load err')); });
+  }
+  return card;
+}
+
+function fillPassCard(card, p, snap) {
+  const header = card.querySelector('.pass-header');
+  const pills = header.querySelector('.pass-pills');
+  const after = header.querySelector('.pass-after');
+  const body = card.querySelector('.pass-body');
+  pills.innerHTML = '';
+  body.innerHTML = '';
+
+  // Step-name caption: derived from the last step in step_meta (the
+  // grading-relevant checkpoint that triggered this pass).
+  const meta = snap.step_meta || [];
+  if (meta.length) {
+    after.textContent = '· after ' + meta[meta.length - 1].step_name;
+  }
+
+  // Grading
+  const g = snap.grading_result || {};
+  const total = g.total || 0;
+  const passed = g.passed || 0;
+  const failed = g.failed != null ? g.failed : (total - passed);
+  const pct = total ? Math.round((g.passRate != null ? g.passRate : passed / total) * 100) : 0;
+  const gCls = rateClass(pct);
+  pills.appendChild(el('span', { class: 'pass-pill ' + gCls }, `${passed}/${total} (${pct}%)`));
+
+  // Judge
+  const judges = snap.judge_results || [];
+  const median = snap.judge_median_total != null ? snap.judge_median_total : 0;
+  const jCls = rateClass(median);
+  pills.appendChild(el('span', { class: 'pass-pill ' + jCls }, `judge ${median}/100`));
+
+  // Body: grading row
+  const gradingRow = el('div', { class: 'sb-row' },
+    el('span', { class: 'sb-label' }, 'grading'),
+    el('span', { class: 'sb-rate ' + gCls }, `${passed}/${total} · ${pct}%`),
+    el('div', { class: 'sb-bar' }, el('div', { class: 'sb-fill ' + gCls, style: `width: ${pct}%` })),
+  );
+  body.appendChild(gradingRow);
+
+  if (g.scopeAdjustedPassRate != null) {
+    const sCls = rateClass(Math.round(g.scopeAdjustedPassRate * 100));
+    body.appendChild(el('div', { class: 'sb-summary mono' },
+      `scope-adjusted: ${(g.scopeAdjustedPassRate * 100).toFixed(0)}%  ` +
+      `· adherence ${g.scopeAdherence != null ? g.scopeAdherence + '/5' : '–'}`));
+  }
+
+  const exps = g.expectations || [];
+  if (exps.length) {
+    const det = el('details', { class: 'sb-exp' },
+      el('summary', {}, `${exps.length} expectations · ${passed} pass / ${failed} fail`));
+    const list = el('ul', { class: 'sb-exp-list' });
+    for (const e of exps) {
+      list.appendChild(el('li', {},
+        el('span', { class: 'sb-mark ' + (e.passed ? 'pass' : 'fail') }, e.passed ? '✓' : '✗'),
+        el('span', { class: 'sb-text' }, e.text || e.id || ''),
+      ));
+    }
+    det.appendChild(list);
+    body.appendChild(det);
+  }
+
+  // Body: judge row + dimensions
+  const judgeRow = el('div', { class: 'sb-row' },
+    el('span', { class: 'sb-label' }, 'judge'),
+    el('span', { class: 'sb-rate ' + jCls }, `${median}/100`),
+    el('div', { class: 'sb-bar' }, el('div', { class: 'sb-fill ' + jCls, style: `width: ${median}%` })),
+    el('span', { class: 'sb-dim-k' }, `n=${judges.length}`),
+  );
+  body.appendChild(judgeRow);
+
+  if (judges.length) {
+    // Aggregate: median per dimension across judges. The snapshot doesn't pre-
+    // compute these, so we fall back to mean of the available scores.
+    const dimMap = {};
+    for (const jr of judges) {
+      const dims = jr.dimensions || {};
+      for (const k of Object.keys(dims)) {
+        (dimMap[k] = dimMap[k] || []).push(dims[k]?.score);
+      }
+    }
+    const keys = Object.keys(dimMap);
+    if (keys.length) {
+      const grid = el('div', { class: 'sb-dims' });
+      for (const k of keys) {
+        const xs = dimMap[k].filter(x => x != null);
+        const avg = xs.length ? (xs.reduce((a, b) => a + b, 0) / xs.length) : null;
+        grid.appendChild(el('div', { class: 'sb-dim' },
+          el('span', { class: 'sb-dim-k' }, k),
+          el('span', { class: 'sb-dim-v' }, avg == null ? '-' : avg.toFixed(1)),
+        ));
+      }
+      const det = el('details', { class: 'sb-exp' },
+        el('summary', {}, `${keys.length} dimensions (avg)`));
+      det.appendChild(grid);
+      body.appendChild(det);
+    }
+    // First judge's overall assessment, as a representative summary.
+    const firstAssess = judges[0]?.overallAssessment;
+    if (firstAssess) body.appendChild(el('div', { class: 'sb-summary' }, firstAssess));
+  }
+
+  // Behavioral summary (treatment only)
+  if (snap.behavioral_summary) {
+    const bs = snap.behavioral_summary;
+    const h = bs.health || {};
+    const lines = [];
+    if (h.counterfactual_framing_active != null) lines.push(`cfa=${h.counterfactual_framing_active}`);
+    if (h.provenance_annotation_coverage != null) lines.push(`provenance=${h.provenance_annotation_coverage.toFixed(2)}`);
+    if (h.projection_test_ratio != null) lines.push(`proj=${h.projection_test_ratio.toFixed(2)}`);
+    if (h.fragile_negations_in_proof != null) lines.push(`fragile=${h.fragile_negations_in_proof}`);
+    if (h.adherence_rate != null) lines.push(`adherence=${h.adherence_rate.toFixed(2)}`);
+    if (h.counterfactual_removal_rate != null) lines.push(`ct_removal=${h.counterfactual_removal_rate.toFixed(2)}`);
+    if (lines.length) {
+      body.appendChild(el('div', { class: 'sb-summary mono' }, 'behavioral · ' + lines.join('  ')));
+    }
+  }
+
+  // Stream links — let users open the grader / judge transcripts.
+  const links = el('div', { class: 'pass-streams' });
+  if (p.snapshot) links.appendChild(el('a', {
+    href: '/api/file?path=' + encodeURIComponent(p.snapshot), target: '_blank',
+  }, 'snapshot.json'));
+  if (p.grader_stream) links.appendChild(el('a', {
+    href: '/api/file?path=' + encodeURIComponent(p.grader_stream), target: '_blank',
+  }, 'grader stream'));
+  for (const j of p.judge_streams || []) {
+    links.appendChild(el('a', {
+      href: '/api/file?path=' + encodeURIComponent(j.stream), target: '_blank',
+    }, `judge ${j.n}`));
+  }
+  body.appendChild(links);
+}
+
+// History timeline — prior runs under results/archive/<iso>/<ticket>/<pipeline>/.
+// Each entry references one pass-N-snapshot.json. Pills lazy-load on expand.
+function renderHistory(body, pipeline, history) {
+  const existingAll = body.querySelectorAll('.history');
+  // Per-pipeline sub-section keyed by pipeline. Currently called once per
+  // pipeline pane, so a single .history element suffices.
+  const existing = body.querySelector('.history');
+  if (!history.length) { if (existing) existing.remove(); return; }
+  const sig = history.map(h => h.snapshot).join('|');
+  if (existing && existing.dataset.sig === sig) return;
+  if (existing) existing.remove();
+
+  const det = el('details', { class: 'history' });
+  det.dataset.sig = sig;
+  const summary = el('summary', {},
+    'history',
+    el('span', { class: 'h-count' }, String(history.length)),
+    el('span', {}, 'archived passes'),
+  );
+  const list = el('div', { class: 'history-list' });
+  det.append(summary, list);
+
+  const rows = [];
+  for (const h of history) {
+    const gradePill = el('span', { class: 'h-pill loading' }, 'grading …');
+    const judgePill = el('span', { class: 'h-pill loading' }, 'judge …');
+    const links = el('span', { class: 'h-links' });
+    if (h.snapshot) links.appendChild(el('a', {
+      href: '/api/file?path=' + encodeURIComponent(h.snapshot), target: '_blank',
+    }, 'snapshot'));
+    if (h.abstained) links.appendChild(el('a', {
+      href: '/api/file?path=' + encodeURIComponent(h.abstained), target: '_blank',
+    }, 'abstained'));
+    const row = el('div', { class: 'history-row' },
+      el('span', { class: 'h-ts' }, h.timestamp),
+      el('span', { class: 'h-pass' }, 'p' + h.pass),
+      el('span', { class: 'h-pass' }, h.pipeline.slice(0, 3)),
+      gradePill, judgePill,
+      el('span', {}),
+      links,
+    );
+    list.appendChild(row);
+    rows.push({ h, gradePill, judgePill });
+  }
+
+  det.addEventListener('toggle', () => {
+    if (!det.open || det.dataset.loaded) return;
+    det.dataset.loaded = '1';
+    for (const { h, gradePill, judgePill } of rows) {
+      if (!h.snapshot) {
+        if (h.abstained) {
+          gradePill.className = 'h-pill abstain'; gradePill.textContent = 'abstained';
+        } else {
+          gradePill.className = 'h-pill'; gradePill.textContent = '—';
+        }
+        judgePill.className = 'h-pill'; judgePill.textContent = '—';
+        continue;
+      }
+      fetch('/api/file?path=' + encodeURIComponent(h.snapshot))
+        .then(r => r.json())
+        .then(snap => {
+          const g = snap.grading_result || {};
+          const total = g.total || 0, passed = g.passed || 0;
+          const pct = total ? Math.round((g.passRate != null ? g.passRate : passed / total) * 100) : 0;
+          gradePill.className = 'h-pill ' + rateClass(pct);
+          gradePill.textContent = `${passed}/${total} · ${pct}%`;
+          const median = snap.judge_median_total != null ? snap.judge_median_total : 0;
+          judgePill.className = 'h-pill ' + rateClass(median);
+          judgePill.textContent = `judge ${median}/100`;
+        })
+        .catch(() => {
+          gradePill.className = 'h-pill bad'; gradePill.textContent = 'err';
+          judgePill.className = 'h-pill bad'; judgePill.textContent = 'err';
+        });
+    }
+  });
+
+  body.appendChild(det);
+}
+
+function toggleStep(stepEl, pipeline, step) {
+  const open = stepEl.classList.toggle('open');
+  if (!open) { closeStream(pipeline, step); return; }
+  const body = stepEl.querySelector('.step-body');
+  body.innerHTML = '';
+  openStream(pipeline, step, body);
+}
+
+function streamKey(pipeline, step) { return `${pipeline}:${step.num}`; }
+function closeStream(pipeline, step) {
+  const k = streamKey(pipeline, step);
+  if (state.streams[k]) { state.streams[k].close(); delete state.streams[k]; }
+}
+
+function openStream(pipeline, step, body) {
+  closeStream(pipeline, step);
+  const k = streamKey(pipeline, step);
+  state.totals[k] = { in: 0, out: 0, cache_r: 0, tools: 0 };
+  const url = '/api/tail?path=' + encodeURIComponent(step.stream);
+  const es = new EventSource(url);
+  state.streams[k] = es;
+  es.onmessage = (ev) => {
+    try {
+      const obj = JSON.parse(ev.data);
+      accumulate(k, obj);
+      body.appendChild(renderEvent(obj));
+      if (body.scrollHeight - body.scrollTop - body.clientHeight < 80) {
+        body.scrollTop = body.scrollHeight;
+      }
+      updateStepStats(pipeline, step.num, k);
+    } catch {
+      body.appendChild(el('pre', {}, ev.data));
+    }
+  };
+  es.addEventListener('done', () => {
+    body.appendChild(el('div', { class: 'empty' }, '— stream closed —'));
+    es.close();
+    delete state.streams[k];
+    pollTree(false);
+  });
+  es.addEventListener('missing', () => {
+    body.innerHTML = '';
+    body.appendChild(el('div', { class: 'empty' }, '(stream file not found)'));
+    es.close();
+  });
+}
+
+function accumulate(k, obj) {
+  const t = state.totals[k];
+  if (obj.type === 'assistant') {
+    const u = obj.message?.usage || {};
+    t.in += u.input_tokens || 0;
+    t.out += u.output_tokens || 0;
+    t.cache_r += u.cache_read_input_tokens || 0;
+    for (const b of obj.message?.content || []) {
+      if (b.type === 'tool_use') t.tools++;
+    }
+  }
+}
+
+function updateStepStats(pipeline, num, k) {
+  const t = state.totals[k] || {};
+  const eEl = document.querySelector(`#step-${pipeline}-${num} .step-stats`);
+  if (eEl) {
+    eEl.textContent = `in ${t.in||0} · out ${t.out||0} · tools ${t.tools||0}`;
+  }
+}
+
+function renderEvent(obj) {
+  const t = obj.type;
+  if (t === 'system') {
+    const sub = obj.subtype || '';
+    const frag = el('div', { class: 'event system' },
+      el('span', { class: 'event-type' }, `system/${sub}`),
+    );
+    if (sub === 'init') {
+      frag.appendChild(el('pre', {}, `model: ${obj.model || '-'}
+cwd:   ${obj.cwd || '-'}
+perm:  ${obj.permissionMode || '-'}
+tools: ${(obj.tools || []).length}`));
+    } else if (sub === 'task_started' || sub === 'task_notification' || sub === 'task_completed') {
+      const lines = [];
+      if (obj.task_id) lines.push(`task_id: ${obj.task_id}`);
+      if (obj.subagent_type) lines.push(`agent:   ${obj.subagent_type}`);
+      if (obj.description) lines.push(`desc:    ${obj.description}`);
+      if (obj.parent_tool_use_id) lines.push(`parent:  ${obj.parent_tool_use_id}`);
+      if (obj.message) {
+        const msg = typeof obj.message === 'string'
+          ? obj.message
+          : JSON.stringify(obj.message, null, 2);
+        lines.push(`message: ${msg}`);
+      }
+      if (obj.tools && obj.tools.length) lines.push(`tools:   ${obj.tools.length}`);
+      if (!lines.length) {
+        const { type, subtype, ...rest } = obj;
+        lines.push(JSON.stringify(rest, null, 2));
+      }
+      frag.appendChild(el('pre', {}, lines.join('\n')));
+    } else {
+      const { type, subtype, ...rest } = obj;
+      frag.appendChild(el('pre', {}, JSON.stringify(rest, null, 2)));
+    }
+    return frag;
+  }
+  if (t === 'assistant') {
+    const u = obj.message?.usage || {};
+    const frag = el('div', { class: 'event assistant' },
+      el('span', { class: 'event-type' },
+        `assistant · in ${u.input_tokens || 0} · out ${u.output_tokens || 0} · cache_r ${u.cache_read_input_tokens || 0}`),
+    );
+    for (const b of obj.message?.content || []) {
+      if (b.type === 'text' && b.text) {
+        frag.appendChild(el('pre', {}, b.text));
+      } else if (b.type === 'tool_use') {
+        const inp = JSON.stringify(b.input, null, 2);
+        frag.appendChild(el('div', {},
+          el('span', { class: 'tool-name' }, b.name || 'tool'),
+          el('details', {},
+            el('summary', { class: 'mono' }, truncate(JSON.stringify(b.input), 160)),
+            el('pre', {}, inp),
+          ),
+        ));
+      } else if (b.type === 'thinking') {
+        frag.appendChild(el('details', {},
+          el('summary', {}, 'thinking'),
+          el('pre', {}, b.thinking || ''),
+        ));
+      }
+    }
+    return frag;
+  }
+  if (t === 'user') {
+    const raw = obj.message?.content;
+    const content = typeof raw === 'string'
+      ? [{ type: 'text', text: raw }]
+      : (raw || []);
+    const anyError = content.some(b => b && b.is_error);
+    const hasToolResult = content.some(b => b && b.type === 'tool_result');
+    const hasText = content.some(b => b && b.type === 'text' && b.text);
+    const isSubAgent = !!obj.parent_tool_use_id;
+    const isRootPrompt = hasText && !hasToolResult && !isSubAgent;
+    const isSubAgentPrompt = hasText && !hasToolResult && isSubAgent;
+    let cls, label;
+    if (isRootPrompt) {
+      cls = 'prompt'; label = 'user prompt';
+    } else if (isSubAgentPrompt) {
+      cls = 'subagent-prompt';
+      label = `subagent prompt${obj.parent_tool_use_id ? ' · ' + obj.parent_tool_use_id.slice(0, 8) : ''}`;
+    } else {
+      cls = 'tool-result'; label = anyError ? 'tool result (error)' : 'tool result';
+    }
+    const frag = el('div',
+      { class: 'event ' + cls + (anyError ? ' error' : '') },
+      el('span', { class: 'event-type' }, label),
+    );
+    for (const b of content) {
+      if (!b) continue;
+      if (b.type === 'tool_result') {
+        const text = typeof b.content === 'string'
+          ? b.content
+          : (b.content || []).map(x => x.text || JSON.stringify(x)).join('\n');
+        frag.appendChild(el('details', {},
+          el('summary', { class: 'mono' }, truncate(text, 160)),
+          el('pre', {}, text),
+        ));
+      } else if (b.type === 'text' && b.text) {
+        frag.appendChild(el('pre', {}, b.text));
+      }
+    }
+    return frag;
+  }
+  if (t === 'result') {
+    const u = obj.usage || {};
+    const parts = [
+      `duration: ${obj.duration_ms}ms`,
+      `cost: ${fmtUsd(obj.total_cost_usd)}`,
+      `turns: ${obj.num_turns}`,
+      `tokens: in ${u.input_tokens||0} · out ${u.output_tokens||0} · cache_r ${u.cache_read_input_tokens||0}`,
+    ].join('  ');
+    return el('div', { class: 'event result' },
+      el('span', { class: 'event-type' }, `result/${obj.subtype || 'done'}`),
+      el('pre', {}, parts),
+      obj.result ? el('pre', {}, obj.result) : null,
+    );
+  }
+  return el('div', { class: 'event' }, el('pre', {}, JSON.stringify(obj, null, 2)));
+}
+
+setInterval(() => pollTree(false), 3000);
+pollTree(true);
+</script>
+</body>
+</html>
