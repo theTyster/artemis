@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 220" role="img" aria-label="Artemis: does formal scaffolding make AI-written code better on real tickets?">
+  <rect width="900" height="220" rx="16" fill="#060a18"/>
+  <circle cx="170" cy="126" r="54" fill="#b9adff" fill-opacity=".22" stroke="#b9adff" stroke-width="2"/>
+  <path d="M60 170 C 100 40, 260 10, 300 80" fill="none" stroke="#62e3f7" stroke-width="2" stroke-dasharray="5 9"/>
+  <circle cx="300" cy="80" r="9" fill="#ffb454"/>
+  <text x="380" y="104" font-family="Avenir Next, Segoe UI, system-ui, sans-serif" font-size="46" font-weight="700" fill="#e8edff">Artemis</text>
+  <text x="382" y="140" font-family="Avenir Next, Segoe UI, system-ui, sans-serif" font-size="20" fill="#aab5d8">Does formal scaffolding make AI-written code</text>
+  <text x="382" y="166" font-family="Avenir Next, Segoe UI, system-ui, sans-serif" font-size="20" fill="#aab5d8">better on real tickets?</text>
+</svg>

@@ -1,8 +1,16 @@
 # Artemis
 
+![Artemis: does formal scaffolding make AI-written code better on real tickets?](docs/banner.svg)
+
 Benchmark harness for comparing a **logic-focused** AI implementation pipeline against a **vanilla** (plan-implement-polish) pipeline on any code ticket.
 
 Artemis runs both pipelines in parallel against isolated git worktrees, grades each implementation pass against a Prolog facts KB, scores test quality with a blind judge, and produces a scope-adjusted pass rate and human-review report.
+
+The treatment arm is moving to [Sagittarius](https://thetyster.github.io/sagittarius/): a discovery orbit, a GO vote, then a build orbit. The control arm stays a single research and plan step followed by implementation.
+
+![Treatment: Sagittarius's discovery and build orbits. Control: research and plan, then implement.](docs/pipelines.svg)
+
+More of the author's work: [portfolio.thetyster.dev](https://portfolio.thetyster.dev/#work/artemis).
 
 ---
 

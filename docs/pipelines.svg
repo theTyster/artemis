@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -10 840 340" role="img" aria-label="Treatment runs Sagittarius as two orbits: a discovery orbit that laps until the problem is clear, a GO vote, then a build orbit. A clear request skips discovery. Control runs one research and plan step, then implements.">
+  <rect x="-20" y="-10" width="840" height="340" rx="16" fill="#060a18"/>
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#aab5d8"/></marker></defs>
+  <g font-family="Avenir Next, Segoe UI, system-ui, sans-serif" fill="none">
+    <text x="0" y="20" font-size="17" font-weight="700" fill="#e8edff">Treatment</text>
+    <text x="92" y="20" font-size="15" fill="#aab5d8">Sagittarius, two orbits</text>
+    <path d="M40 128 C 110 44, 300 44, 372 118" stroke="#2b3a6c" stroke-width="1.4" stroke-dasharray="4 5" marker-end="url(#ah)"/>
+    <text x="206" y="56" font-size="13" fill="#aab5d8" text-anchor="middle">a clear request skips discovery</text>
+    <ellipse cx="205" cy="135" rx="150" ry="50" stroke="#b9adff" stroke-width="1.8"/>
+    <circle cx="318" cy="102" r="6" fill="#b9adff"/>
+    <text x="205" y="131" font-size="16" font-weight="700" fill="#e8edff" text-anchor="middle">Discovery orbit</text>
+    <text x="205" y="153" font-size="13" fill="#aab5d8" text-anchor="middle">reproduce · claims · ask · vote</text>
+    <text x="205" y="204" font-size="13" fill="#b9adff" text-anchor="middle">laps until the problem is clear</text>
+    <path d="M356 135 H372" stroke="#aab5d8" stroke-width="1.4" marker-end="url(#ah)"/>
+    <rect x="376" y="117" width="48" height="36" rx="6" fill="#0b1230" stroke="#74e8ae" stroke-width="1.6"/>
+    <text x="400" y="140" font-size="14" font-weight="700" fill="#74e8ae" text-anchor="middle">GO</text>
+    <path d="M426 135 H442" stroke="#aab5d8" stroke-width="1.4" marker-end="url(#ah)"/>
+    <ellipse cx="600" cy="135" rx="155" ry="50" stroke="#62e3f7" stroke-width="1.8"/>
+    <circle cx="484" cy="168" r="6" fill="#62e3f7"/>
+    <text x="600" y="124" font-size="16" font-weight="700" fill="#e8edff" text-anchor="middle">Build orbit</text>
+    <text x="600" y="145" font-size="13" fill="#aab5d8" text-anchor="middle">survey · decompose · build</text>
+    <text x="600" y="162" font-size="13" fill="#aab5d8" text-anchor="middle">fulfill · disprove · burn</text>
+    <text x="600" y="204" font-size="13" fill="#62e3f7" text-anchor="middle">laps until nothing is under, over, or open</text>
+    <path d="M0 226 H800" stroke="#2b3a6c" stroke-width="1"/>
+    <text x="0" y="256" font-size="17" font-weight="700" fill="#e8edff">Control</text>
+    <text x="72" y="256" font-size="15" fill="#aab5d8">one research and plan step, then code</text>
+    <rect x="55" y="272" width="300" height="40" rx="6" fill="#0b1230" stroke="#2b3a6c" stroke-width="1.4"/>
+    <text x="205" y="297" font-size="15" font-weight="600" fill="#e8edff" text-anchor="middle">Research + plan</text>
+    <path d="M357 292 H440" stroke="#aab5d8" stroke-width="1.4" marker-end="url(#ah)"/>
+    <rect x="445" y="272" width="310" height="40" rx="6" fill="#0b1230" stroke="#2b3a6c" stroke-width="1.4"/>
+    <text x="600" y="297" font-size="15" font-weight="600" fill="#e8edff" text-anchor="middle">Implement</text>
+  </g>
+</svg>
